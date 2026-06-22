@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Sample Fixture</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    .section { height: 700px; display: flex; align-items: center;
+               justify-content: center; font-size: 40px; }
+    #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0;
+                     background: #222; color: #fff; padding: 20px;
+                     text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="section" style="background:#fde">Section 1</div>
+  <div class="section" style="background:#def">Section 2</div>
+  <div class="section" style="background:#efd">Section 3</div>
+  <img id="lazy" data-src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='green'/%3E%3C/svg%3E" alt="lazy" />
+  <div id="cookie-banner">
+    We use cookies. <button id="accept">Accept</button>
+  </div>
+  <script>
+    // Swap lazy image only after the user scrolls near the bottom.
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 800) {
+        const img = document.getElementById('lazy');
+        if (img && img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
+      }
+    });
+  </script>
+</body>
+</html>

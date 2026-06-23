@@ -5,10 +5,16 @@ import { fileURLToPath } from 'node:url';
 import { capture } from './src/capture/index.js';
 import { makeJobId, isValidHttpUrl } from './src/jobId.js';
 import { isCaptureAllowed } from './src/urlSafety.js';
+import { createLimiter } from './src/concurrency.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.join(__dirname, 'output');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+const limiter = createLimiter({
+  maxConcurrent: Number(process.env.CAPTURE_MAX_CONCURRENT) || 2,
+  maxQueue: Number(process.env.CAPTURE_MAX_QUEUE) || 8,
+});
 
 export function createApp() {
   const app = express();
@@ -25,7 +31,15 @@ export function createApp() {
 
     try {
       fs.mkdirSync(jobDir, { recursive: true });
-      const result = await capture(url, jobDir);
+      let result;
+      try {
+        result = await limiter.run(() => capture(url, jobDir));
+      } catch (e) {
+        if (e.code === 'CAPACITY') {
+          return res.status(503).json({ error: e.message });
+        }
+        throw e;
+      }
       const toUrl = (p) => (p ? `/output/${jobId}/${path.basename(p)}` : null);
       res.json({
         jobId,

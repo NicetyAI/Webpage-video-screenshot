@@ -6,6 +6,7 @@ import { capture } from './src/capture/index.js';
 import { makeJobId, isValidHttpUrl } from './src/jobId.js';
 import { isCaptureAllowed } from './src/urlSafety.js';
 import { createLimiter } from './src/concurrency.js';
+import { startCleanup } from './src/cleanup.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.join(__dirname, 'output');
@@ -30,10 +31,12 @@ export function createApp() {
     const jobDir = path.join(OUTPUT_DIR, jobId);
 
     try {
-      fs.mkdirSync(jobDir, { recursive: true });
       let result;
       try {
-        result = await limiter.run(() => capture(url, jobDir));
+        result = await limiter.run(() => {
+          fs.mkdirSync(jobDir, { recursive: true });
+          return capture(url, jobDir);
+        });
       } catch (e) {
         if (e.code === 'CAPACITY') {
           return res.status(503).json({ error: e.message });
@@ -61,4 +64,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = createApp();
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log(`Capture Studio running at http://localhost:${port}`));
+  startCleanup(OUTPUT_DIR, {
+    ttlMs: Number(process.env.OUTPUT_TTL_MS) || 60 * 60 * 1000,
+    intervalMs: Number(process.env.OUTPUT_SWEEP_MS) || 15 * 60 * 1000,
+  });
 }

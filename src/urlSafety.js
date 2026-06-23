@@ -55,40 +55,109 @@ function isPrivateOrReservedIpv4(ip) {
   return false;
 }
 
-function isPrivateOrReservedIpv6(ip) {
+/**
+ * Expand a valid IPv6 string into exactly 8 integer groups (0–65535).
+ * Handles :: compression and a trailing dotted-quad IPv4 form.
+ * Returns null if the string cannot be parsed as valid IPv6.
+ */
+function expandIpv6(ip) {
   const lower = ip.toLowerCase();
 
+  // Split on :: to find left and right halves.
+  const halves = lower.split('::');
+  if (halves.length > 2) return null; // more than one :: is invalid
+
+  let left = halves[0];
+  let right = halves.length === 2 ? halves[1] : null;
+
+  // Helper: parse the right side which may end with a dotted-quad.
+  // Returns an array of 16-bit groups or null on error.
+  function parseHalf(s) {
+    if (s === '' || s == null) return [];
+    // Check for trailing dotted-quad (IPv4-mapped tail).
+    const dotPos = s.lastIndexOf('.');
+    if (dotPos !== -1) {
+      // There is a dotted-quad at the end; find the last colon before it.
+      const colonPos = s.lastIndexOf(':', dotPos);
+      const ipv4Part = colonPos === -1 ? s : s.slice(colonPos + 1);
+      const hexPart = colonPos === -1 ? '' : s.slice(0, colonPos);
+      // Parse the dotted-quad into two 16-bit groups.
+      const octets = ipv4Part.split('.').map(Number);
+      if (octets.length !== 4 || octets.some(o => isNaN(o) || o < 0 || o > 255)) return null;
+      const v4hi = (octets[0] << 8) | octets[1];
+      const v4lo = (octets[2] << 8) | octets[3];
+      const hexGroups = hexPart === '' ? [] : hexPart.split(':').map(h => parseInt(h, 16));
+      if (hexGroups.some(g => isNaN(g) || g < 0 || g > 0xffff)) return null;
+      return [...hexGroups, v4hi, v4lo];
+    }
+    // Plain hex groups.
+    const groups = s.split(':').map(h => parseInt(h, 16));
+    if (groups.some(g => isNaN(g) || g < 0 || g > 0xffff)) return null;
+    return groups;
+  }
+
+  const leftGroups = parseHalf(left);
+  if (leftGroups === null) return null;
+
+  if (right === null) {
+    // No :: — must be exactly 8 groups.
+    if (leftGroups.length !== 8) return null;
+    return leftGroups;
+  }
+
+  const rightGroups = parseHalf(right);
+  if (rightGroups === null) return null;
+
+  const fill = 8 - leftGroups.length - rightGroups.length;
+  if (fill < 0) return null; // too many groups
+
+  return [...leftGroups, ...Array(fill).fill(0), ...rightGroups];
+}
+
+function isPrivateOrReservedIpv6(ip) {
+  const groups = expandIpv6(ip);
+
+  // Unparseable → fail closed (treat as reserved).
+  if (groups === null) return true;
+
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+
   // ::1 — loopback
-  if (lower === '::1') return true;
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 &&
+      g4 === 0 && g5 === 0 && g6 === 0 && g7 === 1) return true;
 
   // :: — unspecified
-  if (lower === '::') return true;
-
-  // ::ffff:a.b.c.d — IPv4-mapped; extract and classify the embedded IPv4
-  const v4mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (v4mapped) {
-    return isPrivateOrReservedIpv4(v4mapped[1]);
-  }
-
-  // ::ffff:0:0/96 in hex notation (e.g. ::ffff:7f00:1 for 127.0.0.1)
-  // Handle hex-encoded IPv4-mapped: ::ffff:hhhh:hhhh
-  const v4mappedHex = lower.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (v4mappedHex) {
-    const hi = parseInt(v4mappedHex[1], 16);
-    const lo = parseInt(v4mappedHex[2], 16);
-    const a = (hi >> 8) & 0xff;
-    const b = hi & 0xff;
-    const c = (lo >> 8) & 0xff;
-    const d = lo & 0xff;
-    return isPrivateOrReservedIpv4(`${a}.${b}.${c}.${d}`);
-  }
+  if (groups.every(g => g === 0)) return true;
 
   // fc00::/7 — unique-local (fc00:: and fd00:: prefixes)
-  if (lower.startsWith('fc') || lower.startsWith('fd')) return true;
+  if (g0 >= 0xfc00 && g0 <= 0xfdff) return true;
 
   // fe80::/10 — link-local
-  if (lower.startsWith('fe8') || lower.startsWith('fe9') ||
-      lower.startsWith('fea') || lower.startsWith('feb')) return true;
+  if (g0 >= 0xfe80 && g0 <= 0xfebf) return true;
+
+  // fec0::/10 — site-local (deprecated but still blocked)
+  if (g0 >= 0xfec0 && g0 <= 0xfeff) return true;
+
+  // ff00::/8 — multicast
+  if ((g0 >> 8) === 0xff) return true;
+
+  // 2001:db8::/32 — documentation
+  if (g0 === 0x2001 && g1 === 0x0db8) return true;
+
+  // 2002::/16 — 6to4 (deprecated tunnel; conservative block)
+  if (g0 === 0x2002) return true;
+
+  // 64:ff9b::/96 — NAT64 (conservative block)
+  if (g0 === 0x0064 && g1 === 0xff9b) return true;
+
+  // ::ffff:0:0/96 — IPv4-mapped: g0..g4 === 0, g5 === 0xffff
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
+    const a = (g6 >> 8) & 0xff;
+    const b = g6 & 0xff;
+    const c = (g7 >> 8) & 0xff;
+    const d = g7 & 0xff;
+    return isPrivateOrReservedIpv4(`${a}.${b}.${c}.${d}`);
+  }
 
   return false;
 }
@@ -98,9 +167,14 @@ function isPrivateOrReservedIpv6(ip) {
  * If hostname is already an IP literal, classifies it directly.
  */
 export async function resolveHostSafety(hostname) {
+  // Strip surrounding brackets from IPv6 URL hostnames.
+  // new URL('http://[::1]/').hostname returns "[::1]" WITH brackets,
+  // so net.isIP("[::1]") returns 0 and the IP-literal fast path is skipped.
+  const host = hostname.replace(/^\[/, '').replace(/\]$/, '');
+
   // If it's already an IP literal, skip DNS.
-  if (net.isIP(hostname) !== 0) {
-    if (isPrivateOrReservedIp(hostname)) {
+  if (net.isIP(host) !== 0) {
+    if (isPrivateOrReservedIp(host)) {
       return { safe: false, reason: 'host resolves to a private or reserved address' };
     }
     return { safe: true };
@@ -108,7 +182,7 @@ export async function resolveHostSafety(hostname) {
 
   let addresses;
   try {
-    addresses = await dns.lookup(hostname, { all: true });
+    addresses = await dns.lookup(host, { all: true });
   } catch {
     return { safe: false, reason: 'DNS resolution failed' };
   }

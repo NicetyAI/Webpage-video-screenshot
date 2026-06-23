@@ -191,8 +191,7 @@ section:hover {
 }
 
 h2 {
-  order: 2;
-  margin: 13px 4px 3px;
+  margin: 2px 4px 12px;
   font-family: 'Geist Mono', ui-monospace, monospace;
   font-size: 11px;
   font-weight: 500;
@@ -200,6 +199,12 @@ h2 {
   text-transform: uppercase;
   color: var(--ink-3);
 }
+section[data-failed] h2::after {
+  content: ' · unavailable';
+  color: var(--rose);
+}
+section[data-failed] img,
+section[data-failed] video { display: none; }
 
 /* media */
 img, video {
@@ -220,13 +225,11 @@ img, video {
 
 /* links / download affordances */
 a { color: var(--accent); text-decoration: none; }
-section a:not(#img-link):not(#video-link) {
-  order: 3;
+section a:not(#img-link) {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  align-self: flex-start;
-  margin: 4px 4px 6px;
+  margin: 10px 4px 4px;
   padding: 9px 14px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -236,21 +239,25 @@ section a:not(#img-link):not(#video-link) {
   font-weight: 500;
   transition: transform .12s var(--ease), border-color .2s, background .2s;
 }
-section a:not(#img-link):not(#video-link):hover {
+section a:not(#img-link):hover {
   border-color: rgba(47,85,224,.5);
   background: rgba(47,85,224,.05);
   color: var(--accent-ink);
 }
-section a:not(#img-link):not(#video-link):active { transform: translateY(1px) scale(.985); }
-section a:not(#img-link):not(#video-link)::after {
+section a:not(#img-link):active { transform: translateY(1px) scale(.985); }
+section a:not(#img-link)::after {
   content: '↓';
   font-family: 'Geist Mono', monospace;
   font-size: 13px;
   opacity: .6;
 }
+section a[aria-disabled="true"] {
+  opacity: .4;
+  pointer-events: none;
+  filter: grayscale(1);
+}
 
-#img-link, #video-link { display: block; }
-#img-link { cursor: zoom-in; }
+#img-link { display: block; cursor: zoom-in; }
 section p { margin: 0; }
 
 /* the PDF tile has no media preview — give it a calm, centered face */

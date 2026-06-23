@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import { preparePage } from './pagePrep.js';
 import { ffmpegAvailable, convertWebmToMp4 } from './ffmpeg.js';
 
-const VIEWPORT = { width: 1280, height: 720 };
+// Higher resolution + deviceScaleFactor = crisper video. The page renders at
+// VIEWPORT x SCALE device pixels and is supersampled into each 1080p frame.
+const VIEWPORT = {
+  width: Number(process.env.VIDEO_WIDTH) || 1920,
+  height: Number(process.env.VIDEO_HEIGHT) || 1080,
+};
+const SCALE = Number(process.env.VIDEO_SCALE) || 2;
 
 async function smoothScroll(page) {
   // Scroll the viewport from top to bottom at a steady, readable pace.
@@ -24,6 +30,7 @@ async function smoothScroll(page) {
 export async function recordVideo(browser, url, outDir) {
   const context = await browser.newContext({
     viewport: VIEWPORT,
+    deviceScaleFactor: SCALE,
     recordVideo: { dir: outDir, size: VIEWPORT },
   });
   const page = await context.newPage();

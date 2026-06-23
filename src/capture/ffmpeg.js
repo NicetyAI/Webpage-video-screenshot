@@ -9,10 +9,14 @@ export function ffmpegAvailable() {
 }
 
 export function convertWebmToMp4(webmPath, mp4Path) {
+  // CRF controls how much quality the transcode discards (lower = better,
+  // 18 ~ visually lossless); "slow" spends more CPU for better compression.
+  const crf = String(Number(process.env.VIDEO_CRF) || 18);
   return new Promise((resolve, reject) => {
     const proc = spawn('ffmpeg', [
       '-y', '-i', webmPath,
-      '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', crf,
+      '-pix_fmt', 'yuv420p',
       '-movflags', '+faststart',
       mp4Path,
     ]);

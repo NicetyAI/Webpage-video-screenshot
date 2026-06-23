@@ -39,6 +39,14 @@ All optional — sensible defaults shown.
 | `CAPTURE_RATE_WINDOW_MS` | `900000` | Rate-limit window (15 min). |
 | `OUTPUT_TTL_MS` | `3600000` | Delete `output/<job-id>/` folders older than this (1 h). |
 | `OUTPUT_SWEEP_MS` | `900000` | How often the cleanup sweep runs (15 min). |
+| `VIDEO_WIDTH` | `1920` | Video recording width in px. |
+| `VIDEO_HEIGHT` | `1080` | Video recording height in px. |
+| `VIDEO_SCALE` | `2` | Device scale factor — renders at this multiple of DPI and supersamples for crisper text. Higher = sharper but more RAM/CPU per capture. |
+| `VIDEO_CRF` | `18` | x264 quality (lower = better, ~18 visually lossless, range 0–51). |
+
+> Higher `VIDEO_*` settings produce sharper video at the cost of slower captures
+> and more memory. On a constrained host, set `VIDEO_SCALE=1` or reduce the
+> resolution.
 
 ## Public-hosting notes
 

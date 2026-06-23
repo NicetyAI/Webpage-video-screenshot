@@ -114,6 +114,31 @@ isolation and a 4th output could be added later without touching the others.
 - `npm i express playwright` + `npx playwright install chromium`.
 - ffmpeg available on PATH (detected at runtime; degrades gracefully if absent).
 
+## Scope Change (2026-06-23): Public Hosting
+
+The tool will be **publicly hosted for untrusted users**, not run only locally.
+This changes the threat model and adds requirements:
+
+- **SSRF protection (implemented):** capture is blocked for URLs whose host
+  resolves to loopback, private (RFC1918), link-local (incl. the
+  `169.254.169.254` metadata IP), or other reserved ranges — checked against
+  the resolved IP(s), not just the URL string.
+- **In-app hardening (implemented 2026-06-23):**
+  - Concurrency cap on simultaneous captures (`src/concurrency.js`; default 2,
+    queue 8, else `503`) — each capture launches a browser + ffmpeg.
+  - Per-IP rate limiting on `POST /capture` (`express-rate-limit`; default 20 /
+    15 min, else `429`).
+  - Output storage cleanup (`src/cleanup.js`; TTL-based sweep, default 1 h).
+  - Generic non-leaking `500` (real error logged server-side only).
+- **Infra-level, must be handled at deploy time (NOT in app):**
+  - DNS-rebinding / TOCTOU: the browser re-resolves DNS at fetch time, so the
+    app-level SSRF check needs network-layer egress filtering to be complete.
+  - Multi-process rate limiting: in-memory store is per-process; use a shared
+    store (e.g. Redis) when running multiple workers.
+  - Redirect-based SSRF (Playwright follows redirects) — egress filtering also
+    covers this; not separately mitigated in app.
+
 ## Open Questions
 
-None outstanding for v1.
+- Which of the remaining public-hosting hardening items to implement, and the
+  deployment target (affects rate-limit/storage choices).

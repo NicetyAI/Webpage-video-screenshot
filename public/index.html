@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Webpage Capture Studio</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main>
+    <h1>Webpage Capture Studio</h1>
+    <form id="capture-form">
+      <input id="url" type="url" placeholder="https://example.com" required />
+      <button type="submit" id="go">Capture</button>
+    </form>
+    <p id="status" role="status"></p>
+    <div id="results" hidden>
+      <section>
+        <h2>Image</h2>
+        <a id="img-link" download><img id="img-preview" alt="screenshot preview" /></a>
+      </section>
+      <section>
+        <h2>Video</h2>
+        <video id="video-preview" controls></video>
+        <p><a id="video-link" download>Download MP4</a></p>
+      </section>
+      <section>
+        <h2>PDF</h2>
+        <a id="pdf-link" download>Download PDF</a>
+      </section>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

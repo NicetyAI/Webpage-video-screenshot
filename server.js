@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import rateLimit from 'express-rate-limit';
 import { capture } from './src/capture/index.js';
 import { makeJobId, isValidHttpUrl } from './src/jobId.js';
 import { isCaptureAllowed } from './src/urlSafety.js';
@@ -23,7 +24,15 @@ export function createApp() {
   app.use('/output', express.static(OUTPUT_DIR));
   app.use('/', express.static(PUBLIC_DIR));
 
-  app.post('/capture', async (req, res) => {
+  const captureRateLimiter = rateLimit({
+    windowMs: Number(process.env.CAPTURE_RATE_WINDOW_MS) || 15 * 60 * 1000,
+    max: Number(process.env.CAPTURE_RATE_MAX) || 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many capture requests, please try again later.' },
+  });
+
+  app.post('/capture', captureRateLimiter, async (req, res) => {
     const { url } = req.body || {};
     const verdict = await isCaptureAllowed(url);
     if (!verdict.ok) return res.status(400).json({ error: verdict.reason });
@@ -52,7 +61,9 @@ export function createApp() {
         errors: result.errors,
       });
     } catch (e) {
-      res.status(500).json({ error: e.message });
+      if (e && e.code === 'CAPACITY') return res.status(503).json({ error: e.message });
+      console.error('[capture] error:', e);
+      return res.status(500).json({ error: 'Capture failed. Please try again.' });
     }
   });
 

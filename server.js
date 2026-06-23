@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { capture } from './src/capture/index.js';
 import { makeJobId, isValidHttpUrl } from './src/jobId.js';
+import { isCaptureAllowed } from './src/urlSafety.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.join(__dirname, 'output');
@@ -17,9 +18,8 @@ export function createApp() {
 
   app.post('/capture', async (req, res) => {
     const { url } = req.body || {};
-    if (!isValidHttpUrl(url)) {
-      return res.status(400).json({ error: 'Please provide a valid http(s) URL.' });
-    }
+    const verdict = await isCaptureAllowed(url);
+    if (!verdict.ok) return res.status(400).json({ error: verdict.reason });
     const jobId = makeJobId();
     const jobDir = path.join(OUTPUT_DIR, jobId);
 

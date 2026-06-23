@@ -20,7 +20,8 @@ export async function capture(url, outDir) {
     try { result.pdf = await capturePdf(page, outDir); }
     catch (e) { result.errors.push({ stage: 'pdf', message: e.message }); }
 
-    await context.close();
+    try { await context.close(); }
+    catch (e) { result.errors.push({ stage: 'context-close', message: e.message }); }
 
     // Video uses its own fresh context (clean tour, no prep movements recorded).
     try { result.video = await recordVideo(browser, url, outDir); }

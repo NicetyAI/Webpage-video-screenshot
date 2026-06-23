@@ -22,9 +22,9 @@ export function createApp() {
     }
     const jobId = makeJobId();
     const jobDir = path.join(OUTPUT_DIR, jobId);
-    fs.mkdirSync(jobDir, { recursive: true });
 
     try {
+      fs.mkdirSync(jobDir, { recursive: true });
       const result = await capture(url, jobDir);
       const toUrl = (p) => (p ? `/output/${jobId}/${path.basename(p)}` : null);
       res.json({
